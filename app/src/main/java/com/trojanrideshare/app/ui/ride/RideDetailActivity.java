@@ -24,6 +24,7 @@ import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.trojanrideshare.app.R;
+import com.trojanrideshare.app.ui.payment.OverdueDialog;
 import com.trojanrideshare.app.data.ride.RideDataAccess;
 import com.trojanrideshare.app.data.user.UserDataAccess;
 import com.trojanrideshare.app.model.JoinRequest;
@@ -720,6 +721,13 @@ public class RideDetailActivity extends AppCompatActivity {
                 Haptics.reject(joinButton);
                 joinButton.setEnabled(true);
                 Toast.makeText(RideDetailActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+
+            @Override
+            public void onBlockedByOverduePayment(String message) {
+                Haptics.reject(joinButton);
+                joinButton.setEnabled(true);
+                OverdueDialog.show(RideDetailActivity.this, message);
             }
         });
     }

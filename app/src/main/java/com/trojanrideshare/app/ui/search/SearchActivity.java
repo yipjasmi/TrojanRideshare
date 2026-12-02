@@ -35,6 +35,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.trojanrideshare.app.BuildConfig;
 import com.trojanrideshare.app.R;
+import com.trojanrideshare.app.ui.payment.OverdueDialog;
 import com.trojanrideshare.app.model.PlaceInfo;
 import com.trojanrideshare.app.model.Ride;
 import com.trojanrideshare.app.model.SearchCriteria;
@@ -676,6 +677,14 @@ public class SearchActivity extends AppCompatActivity {
                         requestButton.setEnabled(true);
                         requestButton.setText(R.string.join_request_action);
                         Toast.makeText(SearchActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onBlockedByOverduePayment(String message) {
+                        Haptics.reject(requestButton);
+                        requestButton.setEnabled(true);
+                        requestButton.setText(R.string.join_request_action);
+                        OverdueDialog.show(SearchActivity.this, message);
                     }
                 }
         );

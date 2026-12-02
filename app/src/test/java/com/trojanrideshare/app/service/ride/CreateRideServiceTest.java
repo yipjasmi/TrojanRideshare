@@ -1,5 +1,6 @@
 package com.trojanrideshare.app.service.ride;
 
+import com.trojanrideshare.app.service.payment.OverduePaymentGate;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -113,6 +114,57 @@ public class CreateRideServiceTest {
         assertEquals("Unable to publish your ride. Please try again.", result.error);
         assertNull(result.rideId);
         assertEquals(1, rides.createCalls);
+    }
+
+    @Test
+    public void createRide_blocksAnOrganizerWithAnOverdueShareAndWritesNothing() {
+        FakeRideDataAccess rides = new FakeRideDataAccess();
+        Result result = new Result();
+
+        new CreateRideService(rides, gate("You owe $5.00 for your share of \"LAX\"."))
+                .createRide(validInput("USC to LAX"), ORGANIZER, result);
+
+        assertEquals("You owe $5.00 for your share of \"LAX\".", result.error);
+        assertNull(result.rideId);
+        assertEquals(0, rides.createCalls);
+    }
+
+    @Test
+    public void createRide_publishesWhenTheOverdueCheckIsClear() {
+        FakeRideDataAccess rides = new FakeRideDataAccess();
+        Result result = new Result();
+
+        new CreateRideService(rides, gate(null))
+                .createRide(validInput("USC to LAX"), ORGANIZER, result);
+
+        assertEquals("ride-1", result.rideId);
+        assertEquals(1, rides.createCalls);
+    }
+
+    @Test
+    public void createRide_checksTheFormBeforeTheOverdueGate() {
+        FakeRideDataAccess rides = new FakeRideDataAccess();
+        Result result = new Result();
+
+        new CreateRideService(rides, gate("owes money"))
+                .createRide(validInput("   "), ORGANIZER, result);
+
+        assertNotNull(result.invalid);
+        assertNull(result.error);
+    }
+
+    /** A gate with a fixed answer, so no Firestore lookup runs. */
+    private static OverduePaymentGate gate(String blockedMessage) {
+        return new OverduePaymentGate(null) {
+            @Override
+            public void check(String userId, Callback callback) {
+                if (blockedMessage == null) {
+                    callback.onClear();
+                } else {
+                    callback.onBlocked(blockedMessage);
+                }
+            }
+        };
     }
 
     private static final class Result implements CreateRideService.Callback {

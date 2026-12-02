@@ -1,5 +1,6 @@
 package com.trojanrideshare.app.service.joinrequest;
 
+import com.trojanrideshare.app.service.payment.OverduePaymentGate;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -293,6 +294,45 @@ public class JoinRequestServiceTest {
 
         assertNull(repository.submittedRequest);
         assertNotNull(result.error);
+    }
+
+    @Test
+    public void submit_blocksARequesterWithAnOverdueShareAndSendsNothing() {
+        FakeRepository repository = new FakeRepository();
+        Result result = new Result();
+
+        new JoinRequestService(repository, null, gate("You owe $8.00 for 2 overdue shares."))
+                .submit(availableRide(), REQUESTER_ID, "hi", result);
+
+        assertNull(repository.submittedRequest);
+        assertNull(result.success);
+        assertEquals("You owe $8.00 for 2 overdue shares.", result.error);
+    }
+
+    @Test
+    public void submit_sendsTheRequestWhenTheOverdueCheckIsClear() {
+        FakeRepository repository = new FakeRepository();
+        Result result = new Result();
+
+        new JoinRequestService(repository, null, gate(null))
+                .submit(availableRide(), REQUESTER_ID, "hi", result);
+
+        assertNotNull(repository.submittedRequest);
+        assertNotNull(result.success);
+    }
+
+    /** A gate with a fixed answer, so no Firestore lookup runs. */
+    private static OverduePaymentGate gate(String blockedMessage) {
+        return new OverduePaymentGate(null) {
+            @Override
+            public void check(String userId, Callback callback) {
+                if (blockedMessage == null) {
+                    callback.onClear();
+                } else {
+                    callback.onBlocked(blockedMessage);
+                }
+            }
+        };
     }
 
     private static Ride availableRide() {

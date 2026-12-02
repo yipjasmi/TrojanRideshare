@@ -275,4 +275,8 @@
         <item quantity="one">%1$d of %2$d rider paid</item>
         <item quantity="other">%1$d of %2$d riders paid</item>
     </plurals>
+    <!-- Project 2.5 sprint -->
+    <string name="overdue_blocked_title">Payment overdue</string>
+    <string name="overdue_blocked_open_payments">Open Payments</string>
+    <string name="overdue_blocked_dismiss">Not now</string>
 </resources>

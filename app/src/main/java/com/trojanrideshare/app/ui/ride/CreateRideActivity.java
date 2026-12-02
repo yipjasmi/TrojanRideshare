@@ -21,6 +21,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.firebase.Timestamp;
 import com.trojanrideshare.app.MainActivity;
 import com.trojanrideshare.app.R;
+import com.trojanrideshare.app.ui.payment.OverdueDialog;
 import com.trojanrideshare.app.model.PlaceInfo;
 import com.trojanrideshare.app.service.ride.CreateRideService;
 import com.trojanrideshare.app.service.ride.RideInput;
@@ -208,6 +209,12 @@ public class CreateRideActivity extends AppCompatActivity {
                         setLoading(false);
                         Toast.makeText(
                                 CreateRideActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onBlockedByOverduePayment(String message) {
+                        setLoading(false);
+                        OverdueDialog.show(CreateRideActivity.this, message);
                     }
                 });
     }

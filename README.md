@@ -2,6 +2,14 @@
 
 Android app for USC students to organize shared Uber/Lyft rides: sign up with a USC email, post or find rides, request to join, and split the final cost. CSCI 310, Team 17.
 
+## Improvements since Project 2.4
+
+Project 2.5 finished the requirements from our Project 2.1 spec that were still missing.
+
+| # | Improvement | Requirement (Project 2.1) | How to see it |
+|---|---|---|---|
+| 1 | **Overdue payments block new rides.** A rider whose share is more than 7 days unpaid can't create a ride or send a join request until they pay. A dialog says how much they owe and opens Payments. | 6.1 d, step 8 | Have an organizer record a cost on a completed ride, leave the rider's share unpaid for 7 days (or change `assignedAt` in Firestore), then try Create Ride or Join as that rider. |
+
 ## Requirements
 
 - Android Studio (latest stable) with JDK 17 or newer

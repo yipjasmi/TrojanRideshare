@@ -8,6 +8,7 @@ import com.trojanrideshare.app.model.JoinRequest;
 import com.trojanrideshare.app.model.Notification;
 import com.trojanrideshare.app.model.OrganizerJoinRequest;
 import com.trojanrideshare.app.model.Ride;
+import com.trojanrideshare.app.service.payment.OverduePaymentGate;
 
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +19,11 @@ public class JoinRequestService {
         void onSuccess(JoinRequest request);
         void onAlreadyRequested();
         void onError(String message);
+
+        /** The requester owes an overdue share, so nothing was sent (SRS 6.1 d, step 8). */
+        default void onBlockedByOverduePayment(String message) {
+            onError(message);
+        }
     }
 
     public interface CancelCallback {
@@ -49,9 +55,11 @@ public class JoinRequestService {
     // Null in the unit-test constructor so tests do not touch Firebase; notifications are
     // then skipped (they are best-effort anyway).
     private final NotificationDataAccess notificationDataAccess;
+    // Null in the test constructors, which skip the overdue-payment check.
+    private final OverduePaymentGate overduePaymentGate;
 
     public JoinRequestService() {
-        this(new JoinRequestDataAccess(), new NotificationDataAccess());
+        this(new JoinRequestDataAccess(), new NotificationDataAccess(), new OverduePaymentGate());
     }
 
     JoinRequestService(JoinRequestRepository repository) {
@@ -61,8 +69,16 @@ public class JoinRequestService {
     JoinRequestService(
             JoinRequestRepository repository,
             NotificationDataAccess notificationDataAccess) {
+        this(repository, notificationDataAccess, null);
+    }
+
+    JoinRequestService(
+            JoinRequestRepository repository,
+            NotificationDataAccess notificationDataAccess,
+            OverduePaymentGate overduePaymentGate) {
         this.repository = repository;
         this.notificationDataAccess = notificationDataAccess;
+        this.overduePaymentGate = overduePaymentGate;
     }
 
     public void submit(
@@ -77,6 +93,24 @@ public class JoinRequestService {
             return;
         }
 
+        if (overduePaymentGate == null) {
+            send(ride, requesterId, message, callback);
+            return;
+        }
+        overduePaymentGate.check(requesterId, new OverduePaymentGate.Callback() {
+            @Override
+            public void onClear() {
+                send(ride, requesterId, message, callback);
+            }
+
+            @Override
+            public void onBlocked(String blockedMessage) {
+                callback.onBlockedByOverduePayment(blockedMessage);
+            }
+        });
+    }
+
+    private void send(Ride ride, String requesterId, String message, Callback callback) {
         JoinRequest request = new JoinRequest();
         request.rideId = ride.id;
         request.requesterId = requesterId.trim();
