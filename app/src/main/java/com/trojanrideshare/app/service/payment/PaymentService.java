@@ -106,7 +106,9 @@ public class PaymentService {
         repository.loadSharesOrganizedBy(userId, new PaymentRepository.SharesCallback() {
             @Override
             public void onSuccess(List<Payment> shares) {
-                callback.onSuccess(summarize(rides, shares));
+                List<OrganizerRideSummary> summaries = summarize(rides, shares);
+                callback.onSuccess(summaries);
+                notifyAllPaid(summaries);
             }
 
             @Override
@@ -276,6 +278,27 @@ public class PaymentService {
                 Collections.singletonList(before.organizerId),
                 (names, handles) -> send(PaymentNotifications.shareFlagged(before, names))
         );
+    }
+
+    // Worked out whenever the organizer's rides load (Home and Payments), because a rider can't
+    // read the other riders' shares to tell when they were the last one to pay.
+    private void notifyAllPaid(List<OrganizerRideSummary> summaries) {
+        if (notificationRepository == null) {
+            return;
+        }
+        for (Notification notification : PaymentNotifications.allPaid(summaries)) {
+            notificationRepository.createOnce(
+                    PaymentNotifications.allPaidId(notification.rideId),
+                    notification,
+                    new NotificationRepository.WriteCallback() {
+                        @Override
+                        public void onSuccess() {}
+
+                        @Override
+                        public void onError(Exception exception) {}
+                    }
+            );
+        }
     }
 
     private void send(List<Notification> notifications) {

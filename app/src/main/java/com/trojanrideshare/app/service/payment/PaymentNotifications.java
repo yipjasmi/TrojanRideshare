@@ -2,6 +2,7 @@ package com.trojanrideshare.app.service.payment;
 
 import com.google.firebase.Timestamp;
 import com.trojanrideshare.app.model.Notification;
+import com.trojanrideshare.app.model.OrganizerRideSummary;
 import com.trojanrideshare.app.model.Payment;
 import com.trojanrideshare.app.model.Ride;
 import com.trojanrideshare.app.util.DisplayText;
@@ -71,6 +72,45 @@ final class PaymentNotifications {
                         + Money.format(Money.toCents(before.amount)) + " share of "
                         + quoted(before.rideTitle) + "."
         ));
+    }
+
+    static final String ALL_PAID_ID_PREFIX = "allPaid_";
+
+    /** The fixed id that keeps a ride's "everyone paid" notice from being sent twice. */
+    static String allPaidId(String rideId) {
+        return ALL_PAID_ID_PREFIX + rideId;
+    }
+
+    /**
+     * SRS 6.1 d, end situation: tells the organizer once every rider on a ride has paid. Rides
+     * with no riders, or no final cost yet, have nothing to settle.
+     */
+    static List<Notification> allPaid(List<OrganizerRideSummary> summaries) {
+        if (summaries == null) {
+            return Collections.emptyList();
+        }
+        List<Notification> notifications = new ArrayList<>();
+        for (OrganizerRideSummary summary : summaries) {
+            if (summary == null
+                    || summary.ride == null
+                    || summary.ride.id == null
+                    || summary.needsFinalCost
+                    || summary.riders == 0
+                    || summary.ridersPaid < summary.riders) {
+                continue;
+            }
+            String riders = summary.riders == 1
+                    ? "Your rider has"
+                    : "All " + summary.riders + " riders have";
+            notifications.add(notification(
+                    summary.ride.organizerId,
+                    Notification.TYPE_ALL_PAID,
+                    summary.ride.id,
+                    riders + " paid their share of " + quoted(summary.ride.title)
+                            + ". You're fully reimbursed."
+            ));
+        }
+        return notifications;
     }
 
     private static Notification notification(

@@ -540,6 +540,29 @@ public class PaymentServiceTest {
         );
     }
 
+    @Test
+    public void loadMyRides_sendsTheAllPaidNoticeOnceUnderAFixedId() {
+        FakeRepository repository = new FakeRepository();
+        Ride settled = ride("ride-1", ORGANIZER_ID, Ride.STATUS_COMPLETED, RIDER_ID);
+        settled.finalCost = 10.0;
+        Ride owing = ride("ride-2", ORGANIZER_ID, Ride.STATUS_COMPLETED, RIDER_ID);
+        owing.finalCost = 10.0;
+        repository.rides = Arrays.asList(settled, owing);
+        repository.shares = Arrays.asList(
+                share("ride-1", RIDER_ID, 5, true),
+                share("ride-2", RIDER_ID, 5, false)
+        );
+        FakeNotifications notifications = new FakeNotifications();
+
+        new PaymentService(repository, notifications)
+                .loadMyRides(ORGANIZER_ID, new SummariesResult());
+
+        assertEquals(Collections.singletonList("allPaid_ride-1"), notifications.onceIds);
+        assertEquals(1, notifications.created.size());
+        assertEquals(Notification.TYPE_ALL_PAID, notifications.created.get(0).type);
+        assertEquals(ORGANIZER_ID, notifications.created.get(0).userId);
+    }
+
     private static Ride ride(String id, String organizerId, String status, String... riders) {
         Ride ride = new Ride();
         ride.id = id;
@@ -692,6 +715,13 @@ public class PaymentServiceTest {
     private static final class FakeNotifications implements NotificationRepository {
         private final List<Notification> created = new ArrayList<>();
         private Exception exception;
+        private final List<String> onceIds = new ArrayList<>();
+
+        @Override
+        public void createOnce(String id, Notification notification, WriteCallback callback) {
+            onceIds.add(id);
+            create(notification, callback);
+        }
 
         @Override
         public void create(Notification notification, WriteCallback callback) {
