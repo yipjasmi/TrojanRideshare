@@ -279,4 +279,18 @@
     <string name="overdue_blocked_title">Payment overdue</string>
     <string name="overdue_blocked_open_payments">Open Payments</string>
     <string name="overdue_blocked_dismiss">Not now</string>
+    <string name="receipt_title">Receipt (optional)</string>
+    <string name="receipt_hint">Attach a photo of the Uber or Lyft receipt so riders can see the total.</string>
+    <string name="receipt_attach">Attach receipt photo</string>
+    <string name="receipt_replace">Replace photo</string>
+    <string name="receipt_remove">Remove</string>
+    <string name="receipt_preview_description">Receipt photo</string>
+    <string name="receipt_view">View receipt</string>
+    <string name="receipt_close">Close</string>
+    <string name="receipt_add">Add receipt</string>
+    <string name="receipt_saved">Receipt saved.</string>
+    <string name="receipt_read_error">Couldn\'t use that photo. Try another one.</string>
+    <string name="receipt_upload_error">The cost was saved, but the receipt didn\'t upload. Add it from the ride\'s payment page.</string>
+    <string name="receipt_retry_error">Couldn\'t upload the receipt. Try again.</string>
+    <string name="receipt_load_error">Couldn\'t load the receipt.</string>
 </resources>

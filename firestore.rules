@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Rules are OR'd together, so the payments, rides and users blocks only hold because the catch-all
+// Rules are OR'd together, so the payments, rides, users and receipts blocks only hold because the catch-all
 // at the bottom skips those collections. Don't add a broader match without keeping that exclusion.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -185,10 +185,31 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // One receipt photo per completed ride, id {rideId}. Only that ride's organizer writes it, and
+    // only the people on the ride can see it. The app keeps the photo under 700 KB.
+    match /receipts/{rideId} {
+      function ride() {
+        return get(/databases/$(database)/documents/rides/$(rideId)).data;
+      }
+
+      allow read: if isUscStudent()
+        && (ride().organizerId == uid() || uid() in ride().participantIds);
+      allow create, update: if isUscStudent()
+        && ride().organizerId == uid()
+        && ride().status == 'completed'
+        && request.resource.data.keys().hasOnly(['rideId', 'organizerId', 'image', 'uploadedAt'])
+        && request.resource.data.rideId == rideId
+        && request.resource.data.organizerId == uid()
+        && request.resource.data.image is bytes
+        && request.resource.data.image.size() <= 700 * 1024
+        && request.resource.data.uploadedAt == request.time;
+      allow delete: if false;
+    }
+
     // Everything else stays open to signed-in students until its owner tightens it.
     match /{collection}/{document=**} {
       allow read, write: if isUscStudent() && collection != 'payments' && collection != 'rides'
-        && collection != 'users';
+        && collection != 'users' && collection != 'receipts';
     }
   }
 }

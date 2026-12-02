@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,6 +20,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.trojanrideshare.app.R;
+import com.trojanrideshare.app.data.payment.ReceiptDataAccess;
 import com.trojanrideshare.app.model.Payment;
 import com.trojanrideshare.app.model.PaymentHandles;
 import com.trojanrideshare.app.model.RidePaymentDetails;
@@ -64,6 +66,11 @@ public class RidePaymentActivity extends AppCompatActivity {
     private TextView sharesTitle;
     private LinearLayout sharesList;
     private TextView footnote;
+    private Button viewReceiptButton;
+    private Button addReceiptButton;
+    private byte[] receiptJpeg;
+    private final ReceiptDataAccess receiptDataAccess = new ReceiptDataAccess();
+    private final ReceiptPicker receiptPicker = new ReceiptPicker(this, this::uploadReceipt);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,6 +99,10 @@ public class RidePaymentActivity extends AppCompatActivity {
         sharesTitle = findViewById(R.id.sharesTitle);
         sharesList = findViewById(R.id.sharesList);
         footnote = findViewById(R.id.footnote);
+        viewReceiptButton = findViewById(R.id.viewReceiptButton);
+        addReceiptButton = findViewById(R.id.addReceiptButton);
+        viewReceiptButton.setOnClickListener(view -> ReceiptPicker.showReceipt(this, receiptJpeg));
+        addReceiptButton.setOnClickListener(view -> receiptPicker.pick());
         if (savedInstanceState != null) {
             paidHintApp = savedInstanceState.getString(STATE_PAID_HINT_APP);
         }
@@ -164,6 +175,7 @@ public class RidePaymentActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.rideMeta)).setText(
                 PaymentUi.rideMeta(this, details.ride)
         );
+        loadReceipt();
         paymentService.watchShares(
                 this,
                 details.ride,
@@ -184,6 +196,53 @@ public class RidePaymentActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private void loadReceipt() {
+        receiptDataAccess.load(rideId, new ReceiptDataAccess.LoadCallback() {
+            @Override
+            public void onSuccess(byte[] jpeg) {
+                bindReceipt(jpeg);
+            }
+
+            @Override
+            public void onError(Exception exception) {
+                bindReceipt(null);
+            }
+        });
+    }
+
+    private void bindReceipt(byte[] jpeg) {
+        if (isFinishing() || isDestroyed() || details == null) {
+            return;
+        }
+        receiptJpeg = jpeg;
+        viewReceiptButton.setVisibility(jpeg != null ? View.VISIBLE : View.GONE);
+        // Only the organizer records the cost, so only they attach the proof, and only once the
+        // final cost exists.
+        boolean canAttach = isOrganizer() && details.ride.finalCost != null;
+        addReceiptButton.setVisibility(canAttach ? View.VISIBLE : View.GONE);
+        addReceiptButton.setText(jpeg != null ? R.string.receipt_replace : R.string.receipt_add);
+    }
+
+    private void uploadReceipt(byte[] jpeg) {
+        addReceiptButton.setEnabled(false);
+        receiptDataAccess.save(rideId, currentUserId, jpeg, new ReceiptDataAccess.SaveCallback() {
+            @Override
+            public void onSuccess() {
+                addReceiptButton.setEnabled(true);
+                bindReceipt(jpeg);
+                Toast.makeText(RidePaymentActivity.this, R.string.receipt_saved,
+                        Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onError(Exception exception) {
+                addReceiptButton.setEnabled(true);
+                Toast.makeText(RidePaymentActivity.this, R.string.receipt_retry_error,
+                        Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private boolean isOrganizer() {

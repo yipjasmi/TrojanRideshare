@@ -7,6 +7,8 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.Toast;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -21,6 +23,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.trojanrideshare.app.R;
+import com.trojanrideshare.app.data.payment.ReceiptDataAccess;
 import com.trojanrideshare.app.model.Payment;
 import com.trojanrideshare.app.model.RidePaymentDetails;
 import com.trojanrideshare.app.service.payment.CostSplitter;
@@ -29,6 +32,11 @@ import com.trojanrideshare.app.service.validation.PaymentValidator;
 import com.trojanrideshare.app.util.Haptics;
 import com.trojanrideshare.app.util.Money;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -39,6 +47,7 @@ public class RecordCostActivity extends AppCompatActivity {
     public static final String EXTRA_RIDE_ID = "rideId";
 
     private static final String STATE_CUSTOM_AMOUNTS = "customAmounts";
+    private static final String STATE_HAS_RECEIPT = "hasReceipt";
 
     private static final class SplitRow {
         String name;
@@ -81,6 +90,14 @@ public class RecordCostActivity extends AppCompatActivity {
     private TextView splitSummary;
     private TextView formError;
     private Button reviewButton;
+    private ImageView receiptPreview;
+    private Button attachReceiptButton;
+    private Button removeReceiptButton;
+    // The picked photo, already shrunk. Kept in a cache file across rotation, since it is too
+    // big for the saved-state bundle.
+    private byte[] receiptJpeg;
+    private final ReceiptDataAccess receiptDataAccess = new ReceiptDataAccess();
+    private final ReceiptPicker receiptPicker = new ReceiptPicker(this, this::showReceipt);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -103,9 +120,19 @@ public class RecordCostActivity extends AppCompatActivity {
         splitSummary = findViewById(R.id.splitSummary);
         formError = findViewById(R.id.formError);
         reviewButton = findViewById(R.id.reviewButton);
+        receiptPreview = findViewById(R.id.receiptPreview);
+        attachReceiptButton = findViewById(R.id.attachReceiptButton);
+        removeReceiptButton = findViewById(R.id.removeReceiptButton);
+        attachReceiptButton.setOnClickListener(view -> receiptPicker.pick());
+        removeReceiptButton.setOnClickListener(view -> showReceipt(null));
 
         if (savedInstanceState != null) {
             restoredCustomAmounts = savedInstanceState.getStringArrayList(STATE_CUSTOM_AMOUNTS);
+            if (savedInstanceState.getBoolean(STATE_HAS_RECEIPT)) {
+                showReceipt(readCachedReceipt());
+            }
+        } else {
+            deleteCachedReceipt();
         }
 
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
@@ -136,6 +163,49 @@ public class RecordCostActivity extends AppCompatActivity {
             amounts.add(text(row.customInput));
         }
         outState.putStringArrayList(STATE_CUSTOM_AMOUNTS, amounts);
+        outState.putBoolean(STATE_HAS_RECEIPT, receiptJpeg != null && writeCachedReceipt());
+    }
+
+    private void showReceipt(byte[] jpeg) {
+        receiptJpeg = jpeg;
+        boolean attached = jpeg != null;
+        receiptPreview.setImageBitmap(attached ? ReceiptPicker.toBitmap(jpeg) : null);
+        receiptPreview.setVisibility(attached ? View.VISIBLE : View.GONE);
+        removeReceiptButton.setVisibility(attached ? View.VISIBLE : View.GONE);
+        attachReceiptButton.setText(attached ? R.string.receipt_replace : R.string.receipt_attach);
+    }
+
+    private File cachedReceiptFile() {
+        return new File(getCacheDir(), "receipt_draft.jpg");
+    }
+
+    private boolean writeCachedReceipt() {
+        try (FileOutputStream out = new FileOutputStream(cachedReceiptFile())) {
+            out.write(receiptJpeg);
+            return true;
+        } catch (IOException exception) {
+            return false;
+        }
+    }
+
+    private byte[] readCachedReceipt() {
+        // java.nio.file needs API 26 and minSdk is 24.
+        try (FileInputStream in = new FileInputStream(cachedReceiptFile())) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.size() == 0 ? null : out.toByteArray();
+        } catch (IOException | RuntimeException exception) {
+            return null;
+        }
+    }
+
+    private void deleteCachedReceipt() {
+        //noinspection ResultOfMethodCallIgnored
+        cachedReceiptFile().delete();
     }
 
     private void load() {
@@ -387,11 +457,28 @@ public class RecordCostActivity extends AppCompatActivity {
                 new PaymentService.UpdateCallback() {
                     @Override
                     public void onSuccess() {
-                        setSaving(false);
-                        if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
-                            Haptics.confirm(reviewButton);
-                            showSavedRide();
+                        if (receiptJpeg == null) {
+                            finishSave();
+                            return;
                         }
+                        receiptDataAccess.save(rideId, currentUserId, receiptJpeg,
+                                new ReceiptDataAccess.SaveCallback() {
+                                    @Override
+                                    public void onSuccess() {
+                                        deleteCachedReceipt();
+                                        finishSave();
+                                    }
+
+                                    // The split is what matters. A missing photo can be added
+                                    // later from the ride's payment page.
+                                    @Override
+                                    public void onError(Exception exception) {
+                                        Toast.makeText(RecordCostActivity.this,
+                                                R.string.receipt_upload_error,
+                                                Toast.LENGTH_LONG).show();
+                                        finishSave();
+                                    }
+                                });
                     }
 
                     @Override
@@ -402,6 +489,14 @@ public class RecordCostActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private void finishSave() {
+        setSaving(false);
+        if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+            Haptics.confirm(reviewButton);
+            showSavedRide();
+        }
     }
 
     private void showSavedRide() {
