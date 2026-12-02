@@ -162,6 +162,23 @@
                     android:text="@string/payment_apps_nudge_action" />
             </LinearLayout>
 
+            <Button
+                android:id="@+id/viewReceiptButton"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/receipt_view"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/addReceiptButton"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/receipt_add"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/sharesTitle"
                 android:layout_width="match_parent"

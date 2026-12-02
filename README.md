@@ -10,6 +10,7 @@ Project 2.5 finished the requirements from our Project 2.1 spec that were still 
 |---|---|---|---|
 | 1 | **Overdue payments block new rides.** A rider whose share is more than 7 days unpaid can't create a ride or send a join request until they pay. A dialog says how much they owe and opens Payments. | 6.1 d, step 8 | Have an organizer record a cost on a completed ride, leave the rider's share unpaid for 7 days (or change `assignedAt` in Firestore), then try Create Ride or Join as that rider. |
 | 2 | **"Fully reimbursed" notification.** Once every rider on a ride has marked their share paid, the organizer gets one notification. | 6.1 d, end situation | As every rider, mark your share paid, then open Home or Payments as the organizer and check the bell. |
+| 3 | **Receipt photo as proof.** When recording the final cost, the organizer can attach a photo of the Uber or Lyft receipt. Everyone on the ride can open it with **View receipt** on the ride's payment page, and the organizer can add or replace it there later. | 6.1 d, start situation | Record Cost → Attach receipt photo → Review and save, then open the ride's payment page. |
 
 ## Requirements
 
