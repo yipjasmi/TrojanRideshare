@@ -8,6 +8,7 @@ import com.trojanrideshare.app.model.OrganizerRideSummary;
 import com.trojanrideshare.app.model.Payment;
 import com.trojanrideshare.app.model.Ride;
 import com.trojanrideshare.app.service.payment.PaymentService;
+import com.trojanrideshare.app.service.ride.RideAutoCompleteService;
 import com.trojanrideshare.app.util.Money;
 
 import java.util.List;
@@ -49,11 +50,13 @@ public class HomeService {
     private final RideDataAccess rideDataAccess;
     private final PaymentService paymentService;
     private final NotificationDataAccess notificationDataAccess;
+    private final RideAutoCompleteService autoCompleteService;
 
     public HomeService() {
         rideDataAccess = new RideDataAccess();
         paymentService = new PaymentService();
         notificationDataAccess = new NotificationDataAccess();
+        autoCompleteService = new RideAutoCompleteService();
     }
 
     public void loadNextRide(String userId, NextRideCallback callback) {
@@ -65,6 +68,9 @@ public class HomeService {
             @Override
             public void onSuccess(List<Ride> rides) {
                 callback.onSuccess(nextRide(rides, Timestamp.now()));
+                // Home is the first screen, so long-departed rides get completed here. The next
+                // ride never includes a departed one, so the card doesn't have to wait for this.
+                autoCompleteService.completeDue(rides, userId, completed -> {});
             }
 
             @Override

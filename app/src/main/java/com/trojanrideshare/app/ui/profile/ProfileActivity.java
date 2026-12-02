@@ -32,6 +32,7 @@ import com.trojanrideshare.app.model.Ride;
 import com.trojanrideshare.app.model.User;
 import com.trojanrideshare.app.service.payment.OverduePaymentGate;
 import com.trojanrideshare.app.service.payment.PaymentService;
+import com.trojanrideshare.app.service.ride.RideAutoCompleteService;
 import com.trojanrideshare.app.service.ride.RideScheduleService;
 import com.trojanrideshare.app.service.validation.PaymentValidator;
 import com.trojanrideshare.app.ui.auth.LoginActivity;
@@ -432,6 +433,14 @@ public class ProfileActivity extends AppCompatActivity {
                     loadedRides.addAll(rides);
                     renderRides();
                     refreshLayout.setRefreshing(false);
+                    if (isOwnProfile) {
+                        // Statuses are updated in place, so a re-render moves them to completed.
+                        new RideAutoCompleteService().completeDue(rides, targetUserId, completed -> {
+                            if (!completed.isEmpty() && !isFinishing() && !isDestroyed()) {
+                                renderRides();
+                            }
+                        });
+                    }
                 })
                 .addOnFailureListener(e -> {
                     refreshLayout.setRefreshing(false);

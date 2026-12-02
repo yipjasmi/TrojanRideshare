@@ -12,6 +12,12 @@ Project 2.5 finished the requirements from our Project 2.1 spec that were still 
 | 2 | **"Fully reimbursed" notification.** Once every rider on a ride has marked their share paid, the organizer gets one notification. | 6.1 d, end situation | As every rider, mark your share paid, then open Home or Payments as the organizer and check the bell. |
 | 3 | **Receipt photo as proof.** When recording the final cost, the organizer can attach a photo of the Uber or Lyft receipt. Everyone on the ride can open it with **View receipt** on the ride's payment page, and the organizer can add or replace it there later. | 6.1 d, start situation | Record Cost → Attach receipt photo → Review and save, then open the ride's payment page. |
 | 4 | **Overdue banner on your profile.** Your own profile now warns you about any overdue share, not only shares an organizer flagged, and tapping it opens Payments. | 6.1 d, step 7 | Same setup as item 1, then open Profile. |
+| 5 | **Rides complete on their own.** An On Time or Delayed ride is marked Completed 3 hours after its departure, the next time its organizer opens Home or their Profile. Riders are notified as before, and the organizer can still complete it by hand any time after departure. | 6.1 b, step 12 | Create a ride, wait 3 hours past departure (or change `departureTime` in Firestore), then open Home as the organizer. |
+
+Under the hood:
+- New classes: `OverduePaymentGate`, `RideAutoCompleteService`, `ReceiptDataAccess`, `ReceiptImage`, `ReceiptPicker`, `OverdueDialog`.
+- Receipts are stored in a new `receipts/{rideId}` Firestore collection as a compressed JPEG of at most 700 KB, because Firebase Storage needs the paid plan. `firestore.rules` lets only the ride's organizer write a receipt and only people on the ride read it. Deploy the rules with `firebase deploy --only firestore:rules`.
+- 30 new JUnit tests (286 in total, all passing): `OverduePaymentGateTest`, `RideAutoCompleteServiceTest`, `ReceiptImageTest`, plus new cases in `CreateRideServiceTest`, `JoinRequestServiceTest`, `PaymentNotificationsTest` and `PaymentServiceTest`.
 
 ## Requirements
 
