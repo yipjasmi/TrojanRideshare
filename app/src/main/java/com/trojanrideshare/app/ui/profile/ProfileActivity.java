@@ -27,15 +27,19 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.trojanrideshare.app.R;
+import com.trojanrideshare.app.model.Payment;
 import com.trojanrideshare.app.model.Ride;
 import com.trojanrideshare.app.model.User;
+import com.trojanrideshare.app.service.payment.OverduePaymentGate;
 import com.trojanrideshare.app.service.payment.PaymentService;
 import com.trojanrideshare.app.service.ride.RideScheduleService;
 import com.trojanrideshare.app.service.validation.PaymentValidator;
 import com.trojanrideshare.app.ui.auth.LoginActivity;
+import com.trojanrideshare.app.ui.payment.PaymentsActivity;
 import com.trojanrideshare.app.ui.ride.RideDetailActivity;
 import com.trojanrideshare.app.util.BottomNavHelper;
 import com.trojanrideshare.app.util.InitialsAvatarView;
+import com.trojanrideshare.app.util.Money;
 import com.trojanrideshare.app.util.PullToRefresh;
 import com.trojanrideshare.app.util.RideSeats;
 import com.trojanrideshare.app.util.RideStatusChip;
@@ -215,8 +219,60 @@ public class ProfileActivity extends AppCompatActivity {
                 });
     }
 
-    /** Shows a warning when an organizer has flagged one of this user's unpaid shares. */
+    /**
+     * Shows a warning when this user owes a share. On your own profile any share past the
+     * approval period shows (SRS 6.1 d, step 7), since that is what blocks new rides. Other
+     * students can only see shares an organizer flagged.
+     */
     private void loadFlags() {
+        if (isOwnProfile) {
+            loadOwnOverdue();
+            return;
+        }
+        loadFlaggedShares();
+    }
+
+    private void loadOwnOverdue() {
+        db.collection("payments")
+                .whereEqualTo("userId", targetUserId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    List<Payment> shares = new ArrayList<>();
+                    snapshot.getDocuments().forEach(doc -> {
+                        try {
+                            Payment share = doc.toObject(Payment.class);
+                            if (share != null) shares.add(share);
+                        } catch (RuntimeException ignored) {
+                            // A malformed share should not hide the rest.
+                        }
+                    });
+                    List<Payment> owed = new ArrayList<>(OverduePaymentGate.overdueShares(
+                            shares, targetUserId, System.currentTimeMillis()));
+                    for (Payment share : shares) {
+                        if (share.flagged && !share.paid && !owed.contains(share)) owed.add(share);
+                    }
+                    if (owed.isEmpty()) {
+                        flagTextView.setVisibility(View.GONE);
+                        return;
+                    }
+                    long cents = 0;
+                    List<String> rides = new ArrayList<>();
+                    for (Payment share : owed) {
+                        cents += Money.toCents(share.amount);
+                        String title = share.rideTitle;
+                        rides.add(title == null || title.trim().isEmpty() ? "a ride" : title.trim());
+                    }
+                    flagTextView.setText("⚠ Overdue: you owe " + Money.format(cents) + " ("
+                            + android.text.TextUtils.join(", ", rides) + "). You can't create"
+                            + " or join rides until it's paid. Tap to open Payments.");
+                    flagTextView.setOnClickListener(view ->
+                            startActivity(new Intent(this, PaymentsActivity.class)));
+                    flagTextView.setVisibility(View.VISIBLE);
+                })
+                .addOnFailureListener(e -> flagTextView.setVisibility(View.GONE));
+    }
+
+    private void loadFlaggedShares() {
         db.collection("payments")
                 .whereEqualTo("userId", targetUserId)
                 .whereEqualTo("flagged", true)
