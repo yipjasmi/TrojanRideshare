@@ -12,6 +12,7 @@ public class Notification {
     public static final String TYPE_SHARE_ASSIGNED = "shareAssigned";
     public static final String TYPE_SHARE_PAID = "sharePaid";
     public static final String TYPE_SHARE_FLAGGED = "shareFlagged";
+    public static final String TYPE_ALL_PAID = "allPaid";
 
     @DocumentId public String id;
     public String userId;

@@ -126,7 +126,8 @@ public class NotificationsActivity extends AppCompatActivity {
                 && !notification.rideId.contains("/")
                 && (Notification.TYPE_SHARE_ASSIGNED.equals(notification.type)
                         || Notification.TYPE_SHARE_PAID.equals(notification.type)
-                        || Notification.TYPE_SHARE_FLAGGED.equals(notification.type));
+                        || Notification.TYPE_SHARE_FLAGGED.equals(notification.type)
+                        || Notification.TYPE_ALL_PAID.equals(notification.type));
     }
 
     private void openPayment(String rideId) {

@@ -1,5 +1,6 @@
 package com.trojanrideshare.app.service.payment;
 
+import com.trojanrideshare.app.model.OrganizerRideSummary;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -203,6 +204,50 @@ public class PaymentNotificationsTest {
                 "The organizer flagged your unpaid $15.00 share of \"Untitled ride\".",
                 PaymentNotifications.shareFlagged(share, names).get(0).message
         );
+    }
+
+    @Test
+    public void allPaid_tellsTheOrganizerOnceEveryRiderHasPaid() {
+        Ride ride = ride("LAX run");
+        ride.finalCost = 30.0;
+        List<Notification> notifications = PaymentNotifications.allPaid(
+                java.util.Collections.singletonList(new OrganizerRideSummary(ride, 2, 2, 0)));
+
+        assertEquals(1, notifications.size());
+        Notification notification = notifications.get(0);
+        assertEquals(ORGANIZER_ID, notification.userId);
+        assertEquals(Notification.TYPE_ALL_PAID, notification.type);
+        assertEquals("ride-1", notification.rideId);
+        assertEquals("All 2 riders have paid their share of \"LAX run\". You're fully reimbursed.",
+                notification.message);
+        assertEquals("allPaid_ride-1", PaymentNotifications.allPaidId(notification.rideId));
+    }
+
+    @Test
+    public void allPaid_usesTheSingularForOneRider() {
+        Ride ride = ride("Union Station");
+        ride.finalCost = 12.0;
+
+        assertEquals("Your rider has paid their share of \"Union Station\". You're fully reimbursed.",
+                PaymentNotifications.allPaid(java.util.Collections.singletonList(
+                        new OrganizerRideSummary(ride, 1, 1, 0))).get(0).message);
+    }
+
+    @Test
+    public void allPaid_skipsRidesThatAreNotSettled() {
+        Ride noCost = ride("No cost yet");
+        Ride owing = ride("Still owing");
+        owing.finalCost = 20.0;
+        Ride alone = ride("Organizer only");
+        alone.finalCost = 20.0;
+
+        assertTrue(PaymentNotifications.allPaid(Arrays.asList(
+                new OrganizerRideSummary(noCost, 2, 2, 0),
+                new OrganizerRideSummary(owing, 2, 1, 1000),
+                new OrganizerRideSummary(alone, 0, 0, 0),
+                null
+        )).isEmpty());
+        assertTrue(PaymentNotifications.allPaid(null).isEmpty());
     }
 
     private static Ride ride(String title) {

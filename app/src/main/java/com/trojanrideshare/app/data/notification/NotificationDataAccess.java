@@ -2,6 +2,7 @@ package com.trojanrideshare.app.data.notification;
 
 import android.util.Log;
 
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.trojanrideshare.app.model.Notification;
 
@@ -30,6 +31,27 @@ public class NotificationDataAccess implements NotificationRepository {
         firestore.collection(NOTIFICATIONS_COLLECTION)
                 .add(notification)
                 .addOnSuccessListener(reference -> callback.onSuccess())
+                .addOnFailureListener(exception -> {
+                    Log.w("Notifications", "Could not send a " + notification.type, exception);
+                    callback.onError(exception);
+                });
+    }
+
+    @Override
+    public void createOnce(
+            String notificationId,
+            Notification notification,
+            WriteCallback callback
+    ) {
+        DocumentReference document =
+                firestore.collection(NOTIFICATIONS_COLLECTION).document(notificationId);
+        firestore.runTransaction(transaction -> {
+                    if (!transaction.get(document).exists()) {
+                        transaction.set(document, notification);
+                    }
+                    return null;
+                })
+                .addOnSuccessListener(unused -> callback.onSuccess())
                 .addOnFailureListener(exception -> {
                     Log.w("Notifications", "Could not send a " + notification.type, exception);
                     callback.onError(exception);
